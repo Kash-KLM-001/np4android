@@ -144,6 +144,7 @@ PY_DIR=$(ls -d "$PREFIX/lib/python${PY_FULL_VER}"* 2>/dev/null | head -1 || echo
 PY_FULL=$(basename "$PY_DIR")
 
 echo "=== compiling python interpreter for ${PY_FULL_VER} ==="
+mkdir -p "$PREFIX/bin"
 PY_C="$SRC/python-${PY_FULL_VER}.c"
 if [ ! -f "$PY_C" ]; then
   # Cross-compiled from source: python.c is inside the source tree
