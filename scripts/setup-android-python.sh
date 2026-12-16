@@ -144,9 +144,14 @@ PY_DIR=$(ls -d "$PREFIX/lib/python${PY_FULL_VER}"* 2>/dev/null | head -1 || echo
 PY_FULL=$(basename "$PY_DIR")
 
 echo "=== compiling python interpreter for ${PY_FULL_VER} ==="
+PY_C="$SRC/python-${PY_FULL_VER}.c"
+if [ ! -f "$PY_C" ]; then
+  # Cross-compiled from source: python.c is inside the source tree
+  PY_C="$SRC/${PY_SRC_DIR}/Programs/python.c"
+fi
 $CLANG -O2 \
   -I"$PREFIX/include/$PY_FULL" \
-  "$SRC/${PY_SRC_DIR}/python.c" \
+  "$PY_C" \
   -L"$PREFIX/lib" -lpython"${PY_FULL_VER%.*}" \
   -Wl,-rpath,'$ORIGIN/../lib' \
   -o "$PREFIX/bin/$PY_FULL"
