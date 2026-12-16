@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Set up Android CPython for a given version.
 #
-# cp313: prebuilt Chaquopy Android prefix (Maven)
-# cp314: prebuilt Python.org Android prefix
+# cp313: prebuilt Chaquopy Android prefix (Maven) + compile python.c from source
+# cp314: prebuilt Python.org Android prefix + compile python.c from source
 # cp310-312: cross-compile CPython from source with NDK r29
 #
 # Usage: PYVER=3.12 NDK=/tmp/android-ndk-r29 ./scripts/setup-android-python.sh
@@ -18,6 +18,16 @@ SRC=$PYROOT/src
 BUILD=$PYROOT/build
 HOST_BUILD=$PYROOT/build-host
 
+# Map short version -> full version for source tarballs
+case "$PYVER" in
+  3.10) PY_FULL_VER=3.10.15 ;;
+  3.11) PY_FULL_VER=3.11.9 ;;
+  3.12) PY_FULL_VER=3.12.10 ;;
+  3.13) PY_FULL_VER=3.13.15 ;;
+  3.14) PY_FULL_VER=3.14.11 ;;
+  *) echo "unsupported PYVER: $PYVER" >&2; exit 1 ;;
+esac
+
 mkdir -p "$PYROOT" "$SRC" "$BUILD" "$PREFIX"
 
 export ANDROID_NDK_HOME="$NDK"
@@ -25,60 +35,68 @@ export PATH="$NDKBIN:$PATH"
 
 case "$PYVER" in
   3.13)
-    echo "=== downloading Chaquopy Python 3.13.15 Android prefix ==="
+    echo "=== downloading Chaquopy Python ${PY_FULL_VER} Android prefix ==="
     curl -sSL --retry 3 --max-time 300 \
-      "https://maven-central.storage-download.googleapis.com/maven2/com/chaquo/python/python/3.13.15/python-3.13.15-aarch64-linux-android.tar.gz" \
-      -o "$PYROOT/py313.tar.gz"
-    tar -xzf "$PYROOT/py313.tar.gz" -C "$PYROOT"
-    # The tarball contains ./prefix/... already
-    if [ ! -d "$PREFIX/include/python3.13" ]; then
+      "https://maven-central.storage-download.googleapis.com/maven2/com/chaquo/python/python/${PY_FULL_VER}/python-${PY_FULL_VER}-aarch64-linux-android.tar.gz" \
+      -o "$PYROOT/py${PYVER}.tar.gz"
+    tar -xzf "$PYROOT/py${PYVER}.tar.gz" -C "$PYROOT"
+    if [ ! -d "$PREFIX/include/python${PY_FULL_VER}" ]; then
       FOUND=$(find "$PYROOT" -maxdepth 3 -name "include" -type d | head -1 | xargs dirname 2>/dev/null || true)
       if [ -n "$FOUND" ] && [ "$FOUND" != "$PREFIX" ]; then
         mv "$FOUND" "$PREFIX"
       fi
     fi
-    # Prebuilt prefix: skip python.c compilation
+    # Prebuilt prefix: download python.c source to compile interpreter
+    echo "=== downloading python.c source for ${PY_FULL_VER} ==="
+    curl -sSL --retry 3 --max-time 60 \
+      "https://raw.githubusercontent.com/python/cpython/v${PY_FULL_VER}/Programs/python.c" \
+      -o "$SRC/python-${PY_FULL_VER}.c"
     HAVE_SOURCE=0
+    PY_SRC_DIR="python${PY_FULL_VER}"
     ;;
 
   3.14)
-    echo "=== downloading Python.org 3.14.11 Android prefix ==="
+    echo "=== downloading Python.org ${PY_FULL_VER} Android prefix ==="
     curl -sSL --retry 3 --max-time 300 \
-      "https://www.python.org/ftp/python/3.14.11/python-3.14.11-aarch64-linux-android.tar.gz" \
-      -o "$PYROOT/py314.tar.gz"
-    tar -xzf "$PYROOT/py314.tar.gz" -C "$PYROOT"
-    if [ ! -d "$PREFIX/include/python3.14" ]; then
+      "https://www.python.org/ftp/python/${PY_FULL_VER}/python-${PY_FULL_VER}-aarch64-linux-android.tar.gz" \
+      -o "$PYROOT/py${PYVER}.tar.gz"
+    tar -xzf "$PYROOT/py${PYVER}.tar.gz" -C "$PYROOT"
+    if [ ! -d "$PREFIX/include/python${PY_FULL_VER}" ]; then
       FOUND=$(find "$PYROOT" -maxdepth 3 -name "include" -type d | head -1 | xargs dirname 2>/dev/null || true)
       if [ -n "$FOUND" ] && [ "$FOUND" != "$PREFIX" ]; then
         mv "$FOUND" "$PREFIX"
       fi
     fi
-    # Prebuilt prefix: skip python.c compilation
+    echo "=== downloading python.c source for ${PY_FULL_VER} ==="
+    curl -sSL --retry 3 --max-time 60 \
+      "https://raw.githubusercontent.com/python/cpython/v${PY_FULL_VER}/Programs/python.c" \
+      -o "$SRC/python-${PY_FULL_VER}.c"
     HAVE_SOURCE=0
+    PY_SRC_DIR="python${PY_FULL_VER}"
     ;;
 
   3.10|3.11|3.12)
-    echo "=== cross-compiling CPython $PYVER for Android (aarch64, API 24) ==="
+    echo "=== cross-compiling CPython ${PY_FULL_VER} for Android (aarch64, API 24) ==="
     # Download CPython source
-    SRC_TGZ="$PYROOT/Python-$PYVER.tgz"
+    SRC_TGZ="$PYROOT/Python-${PY_FULL_VER}.tgz"
     if [ ! -f "$SRC_TGZ" ]; then
       if ! curl -sSLf --retry 3 --max-time 600 \
-        "https://www.python.org/ftp/python/$PYVER/Python-$PYVER.tgz" \
+        "https://www.python.org/ftp/python/${PY_FULL_VER}/Python-${PY_FULL_VER}.tgz" \
         -o "$SRC_TGZ"; then
-        echo "ERROR: failed to download CPython $PYVER source" >&2
+        echo "ERROR: failed to download CPython ${PY_FULL_VER} source" >&2
         exit 1
       fi
     fi
-    if [ ! -d "$SRC/Python-$PYVER" ]; then
+    if [ ! -d "$SRC/Python-${PY_FULL_VER}" ]; then
       tar -xzf "$SRC_TGZ" -C "$SRC"
     fi
 
     # --- Build host python (needed for cross-compilation tools) ---
     if [ ! -f "$HOST_BUILD/python" ]; then
-      echo "=== building host CPython $PYVER ==="
+      echo "=== building host CPython ${PY_FULL_VER} ==="
       mkdir -p "$HOST_BUILD"
       cd "$HOST_BUILD"
-      "$SRC/Python-$PYVER/configure" \
+      "$SRC/Python-${PY_FULL_VER}/configure" \
         --prefix="$PYROOT/hostpython" \
         --without-ensurepip \
         --disable-shared \
@@ -89,9 +107,9 @@ case "$PYVER" in
 
     # --- Cross-configure for Android ---
     cd "$BUILD"
-    echo "=== cross-configuring CPython $PYVER for Android ==="
+    echo "=== cross-configuring CPython ${PY_FULL_VER} for Android ==="
     HOST_TRIPLET=$(gcc -dumpmachine)
-    "$SRC/Python-$PYVER/configure" \
+    "$SRC/Python-${PY_FULL_VER}/configure" \
       --host=aarch64-linux-android \
       --build="$HOST_TRIPLET" \
       --prefix="$PREFIX" \
@@ -105,43 +123,33 @@ case "$PYVER" in
       ac_cv_file__dev_ptc=no \
       > "$PYROOT/configure.log" 2>&1
 
-    echo "=== cross-building CPython $PYVER for Android ==="
+    echo "=== cross-building CPython ${PY_FULL_VER} for Android ==="
     make -j"$(nproc)" \
       HOSTPYTHON="$PYROOT/hostpython/bin/python" \
       HOSTPGEN="$PYROOT/hostpython/bin/python" \
       > "$PYROOT/build.log" 2>&1
 
-    echo "=== installing CPython $PYVER to prefix ==="
+    echo "=== installing CPython ${PY_FULL_VER} to prefix ==="
     make install \
       HOSTPYTHON="$PYROOT/hostpython/bin/python" \
       HOSTPGEN="$PYROOT/hostpython/bin/python" \
       > "$PYROOT/install.log" 2>&1
     HAVE_SOURCE=1
-    ;;
-
-  *)
-    echo "unsupported PYVER: $PYVER" >&2
-    exit 1
+    PY_SRC_DIR="Python-${PY_FULL_VER}"
     ;;
 esac
 
-# --- Compile the `python` interpreter binary against libpython (only if source available) ---
-PY_MINOR=$(echo "$PYVER" | cut -d. -f1-2)
-PY_DIR=$(ls -d "$PREFIX/lib/python$PY_MINOR."* 2>/dev/null | head -1 || echo "$PREFIX/lib/python$PY_MINOR")
+# --- Compile the `python` interpreter binary against libpython ---
+PY_DIR=$(ls -d "$PREFIX/lib/python${PY_FULL_VER}"* 2>/dev/null | head -1 || echo "$PREFIX/lib/python${PY_FULL_VER}")
 PY_FULL=$(basename "$PY_DIR")
 
-if [ "${HAVE_SOURCE:-0}" = "1" ] && [ -f "$SRC/Python-$PYVER/Programs/python.c" ]; then
-  PY_LIB_NAME=$(basename "$PY_DIR" | sed 's/python//')
-  echo "=== compiling python interpreter for $PYVER ==="
-  $CLANG -O2 \
-    -I"$PREFIX/include/$PY_FULL" \
-    "$SRC/Python-$PYVER/Programs/python.c" \
-    -L"$PREFIX/lib" -lpython"$PY_MINOR" \
-    -Wl,-rpath,'$ORIGIN/../lib' \
-    -o "$PREFIX/bin/$PY_FULL"
-else
-  echo "=== prebuilt prefix: interpreter already present, skipping python.c compile ==="
-fi
+echo "=== compiling python interpreter for ${PY_FULL_VER} ==="
+$CLANG -O2 \
+  -I"$PREFIX/include/$PY_FULL" \
+  "$SRC/${PY_SRC_DIR}/python.c" \
+  -L"$PREFIX/lib" -lpython"${PY_FULL_VER%.*}" \
+  -Wl,-rpath,'$ORIGIN/../lib' \
+  -o "$PREFIX/bin/$PY_FULL"
 
 # Symlink python3 -> python3.Y for convenience
 ln -sf "$PY_FULL" "$PREFIX/bin/python3" 2>/dev/null || true
@@ -153,6 +161,6 @@ if [ -n "$SYS" ]; then
   sed -i "s/'ANDROID_API_LEVEL': [0-9]*/'ANDROID_API_LEVEL': 24/" "$SYS"
 fi
 
-echo "=== Android Python $PYVER ready at $PREFIX ==="
+echo "=== Android Python ${PY_FULL_VER} ready at $PREFIX ==="
 echo "PREFIX=$PREFIX" >> "$GITHUB_OUTPUT"
 echo "PY_FULL=$PY_FULL" >> "$GITHUB_OUTPUT"
