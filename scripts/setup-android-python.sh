@@ -31,17 +31,14 @@ case "$PYVER" in
       -o "$PYROOT/py313.tar.gz"
     tar -xzf "$PYROOT/py313.tar.gz" -C "$PYROOT"
     # The tarball contains ./prefix/... already
-    if [ -d "$PYROOT/prefix" ]; then
-      : # already at $PREFIX
-    elif [ -d "$PREFIX/include/python3.13" ]; then
-      : # already correct
-    else
-      # find the prefix dir inside the extracted tarball
-      FOUND=$(find "$PYROOT" -maxdepth 3 -name "include" -type d | head -1 | xargs dirname)
+    if [ ! -d "$PREFIX/include/python3.13" ]; then
+      FOUND=$(find "$PYROOT" -maxdepth 3 -name "include" -type d | head -1 | xargs dirname 2>/dev/null || true)
       if [ -n "$FOUND" ] && [ "$FOUND" != "$PREFIX" ]; then
         mv "$FOUND" "$PREFIX"
       fi
     fi
+    # Prebuilt prefix: skip python.c compilation
+    HAVE_SOURCE=0
     ;;
 
   3.14)
@@ -50,16 +47,14 @@ case "$PYVER" in
       "https://www.python.org/ftp/python/3.14.11/python-3.14.11-aarch64-linux-android.tar.gz" \
       -o "$PYROOT/py314.tar.gz"
     tar -xzf "$PYROOT/py314.tar.gz" -C "$PYROOT"
-    if [ -d "$PYROOT/prefix" ]; then
-      :
-    elif [ -d "$PREFIX/include/python3.14" ]; then
-      :
-    else
-      FOUND=$(find "$PYROOT" -maxdepth 3 -name "include" -type d | head -1 | xargs dirname)
+    if [ ! -d "$PREFIX/include/python3.14" ]; then
+      FOUND=$(find "$PYROOT" -maxdepth 3 -name "include" -type d | head -1 | xargs dirname 2>/dev/null || true)
       if [ -n "$FOUND" ] && [ "$FOUND" != "$PREFIX" ]; then
         mv "$FOUND" "$PREFIX"
       fi
     fi
+    # Prebuilt prefix: skip python.c compilation
+    HAVE_SOURCE=0
     ;;
 
   3.10|3.11|3.12)
@@ -67,9 +62,12 @@ case "$PYVER" in
     # Download CPython source
     SRC_TGZ="$PYROOT/Python-$PYVER.tgz"
     if [ ! -f "$SRC_TGZ" ]; then
-      curl -sSL --retry 3 --max-time 600 \
+      if ! curl -sSLf --retry 3 --max-time 600 \
         "https://www.python.org/ftp/python/$PYVER/Python-$PYVER.tgz" \
-        -o "$SRC_TGZ"
+        -o "$SRC_TGZ"; then
+        echo "ERROR: failed to download CPython $PYVER source" >&2
+        exit 1
+      fi
     fi
     if [ ! -d "$SRC/Python-$PYVER" ]; then
       tar -xzf "$SRC_TGZ" -C "$SRC"
@@ -118,6 +116,7 @@ case "$PYVER" in
       HOSTPYTHON="$PYROOT/hostpython/bin/python" \
       HOSTPGEN="$PYROOT/hostpython/bin/python" \
       > "$PYROOT/install.log" 2>&1
+    HAVE_SOURCE=1
     ;;
 
   *)
@@ -126,24 +125,26 @@ case "$PYVER" in
     ;;
 esac
 
-# --- Compile the `python` interpreter binary against libpython ---
+# --- Compile the `python` interpreter binary against libpython (only if source available) ---
 PY_MINOR=$(echo "$PYVER" | cut -d. -f1-2)
-PY_FULL=$(ls "$PREFIX/lib" | grep -oP "python$PY_MINOR\.\d+" | head -1 || echo "python$PY_MINOR")
-PY_LIB_NAME=$(basename "$PY_FULL" .so)
+PY_DIR=$(ls -d "$PREFIX/lib/python$PY_MINOR."* 2>/dev/null | head -1 || echo "$PREFIX/lib/python$PY_MINOR")
+PY_FULL=$(basename "$PY_DIR")
 
-echo "=== compiling python interpreter for $PYVER ==="
-$CLANG -O2 \
-  -I"$PREFIX/include/$PY_FULL" \
-  "$SRC/Python-$PYVER/Programs/python.c" \
-  -L"$PREFIX/lib" -l"$PY_LIB_NAME" \
-  -Wl,-rpath,'$ORIGIN/../lib' \
-  -o "$PREFIX/bin/$PY_FULL" 2>/dev/null || \
-$CLANG -O2 \
-  -I"$PREFIX/include/$PY_FULL" \
-  "$SRC/Python-$PYVER/Programs/python.c" \
-  -L"$PREFIX/lib" -lpython"$PY_MINOR" \
-  -Wl,-rpath,'$ORIGIN/../lib' \
-  -o "$PREFIX/bin/$PY_FULL"
+if [ "${HAVE_SOURCE:-0}" = "1" ] && [ -f "$SRC/Python-$PYVER/Programs/python.c" ]; then
+  PY_LIB_NAME=$(basename "$PY_DIR" | sed 's/python//')
+  echo "=== compiling python interpreter for $PYVER ==="
+  $CLANG -O2 \
+    -I"$PREFIX/include/$PY_FULL" \
+    "$SRC/Python-$PYVER/Programs/python.c" \
+    -L"$PREFIX/lib" -lpython"$PY_MINOR" \
+    -Wl,-rpath,'$ORIGIN/../lib' \
+    -o "$PREFIX/bin/$PY_FULL"
+else
+  echo "=== prebuilt prefix: interpreter already present, skipping python.c compile ==="
+fi
+
+# Symlink python3 -> python3.Y for convenience
+ln -sf "$PY_FULL" "$PREFIX/bin/python3" 2>/dev/null || true
 
 # --- Patch sysconfig ANDROID_API_LEVEL to 24 ---
 SYS=$(find "$PREFIX/lib" -name "_sysconfigdata*android*.py" | head -1)
@@ -151,9 +152,6 @@ if [ -n "$SYS" ]; then
   echo "=== patching ANDROID_API_LEVEL to 24 in $SYS ==="
   sed -i "s/'ANDROID_API_LEVEL': [0-9]*/'ANDROID_API_LEVEL': 24/" "$SYS"
 fi
-
-# Symlink python3 -> python3.Y for convenience
-ln -sf "$PY_FULL" "$PREFIX/bin/python3" 2>/dev/null || true
 
 echo "=== Android Python $PYVER ready at $PREFIX ==="
 echo "PREFIX=$PREFIX" >> "$GITHUB_OUTPUT"
