@@ -149,10 +149,12 @@ if [ ! -f "$PY_C" ]; then
   # Cross-compiled from source: python.c is inside the source tree
   PY_C="$SRC/${PY_SRC_DIR}/Programs/python.c"
 fi
+# Include dir uses minor version (python3.13), not full (python3.13.15)
+PY_MINOR=$(echo "$PY_FULL_VER" | cut -d. -f1-2)
 $CLANG -O2 \
-  -I"$PREFIX/include/$PY_FULL" \
+  -I"$PREFIX/include/python${PY_MINOR}" \
   "$PY_C" \
-  -L"$PREFIX/lib" -lpython"${PY_FULL_VER%.*}" \
+  -L"$PREFIX/lib" -lpython"${PY_MINOR}" \
   -Wl,-rpath,'$ORIGIN/../lib' \
   -o "$PREFIX/bin/$PY_FULL"
 
