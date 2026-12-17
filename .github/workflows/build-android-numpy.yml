@@ -1,69 +1,32 @@
-name: Build Android NumPy wheels (np4android)
+name: Publish np4android wheels to PyPI
 
 on:
   workflow_dispatch:
-    inputs:
-      versions:
-        description: 'Python versions to build (comma-separated)'
-        default: '3.10,3.11,3.12,3.13,3.14'
-        required: false
+  release:
+    types: [published]
 
 jobs:
-  build-numpy:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.13", "3.14"]
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Android NDK r29
-        run: |
-          cd /tmp
-          curl -sSL --retry 3 https://dl.google.com/android/repository/android-ndk-r29-linux.zip -o ndk.zip
-          unzip -q ndk.zip
-          echo "NDK=/tmp/android-ndk-r29" >> "$GITHUB_ENV"
-          echo "NDKBIN=/tmp/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_ENV"
-
-      - name: Set up Android Python ${{ matrix.python-version }}
-        id: setup-python
-        env:
-          PYVER: ${{ matrix.python-version }}
-          NDK: /tmp/android-ndk-r29
-        run: |
-          bash scripts/setup-android-python.sh
-
-      - name: Build NumPy ${{ matrix.python-version }} wheel for Android
-        env:
-          PYVER: ${{ matrix.python-version }}
-          NDK: /tmp/android-ndk-r29
-          NDKBIN: /tmp/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin
-          PYROOT: /tmp/androidpy
-        run: |
-          bash scripts/build-android-numpy.sh
-
-      - name: Upload wheel artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: np4android-${{ matrix.python-version }}
-          path: output/np4android-*.whl
-          retention-days: 7
-
   publish:
-    needs: build-numpy
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     environment:
       name: pypi
       url: https://pypi.org/p/np4android
     permissions:
+      id-token: write
       contents: read
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist_upload
-          merge-multiple: true
+      - uses: actions/checkout@v4
+
+      - name: Download wheels from GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist_upload
+          TAG="${{ github.event.release.tag_name }}"
+          if [ -z "$TAG" ]; then TAG="v2.5.5"; fi
+          echo "Downloading wheels from release $TAG"
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern "np4android-*.whl" --dir dist_upload
+          ls -lh dist_upload/
 
       - name: Check wheels
         run: |
