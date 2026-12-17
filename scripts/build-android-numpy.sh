@@ -10,7 +10,7 @@ NDK=${NDK:?NDK required}
 NDKBIN=${NDKBIN:-$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin}
 PYROOT=${PYROOT:-/tmp/androidpy}
 PREFIX=$PYROOT/prefix
-PY_MINOR=$(echo "$PYVER" | cut -d. -f1-2)   # e.g. 3.12
+PY_MINOR=$(echo "$PYVER" | cut -d. -f1-2)   # e.g. 3.14
 OUT=/tmp/androidpy/output
 WORKSPACE=${GITHUB_WORKSPACE:-/root/project-cv2-abi3-android}
 
@@ -24,8 +24,11 @@ export AR=$NDKBIN/llvm-ar
 export RANLIB=$NDKBIN/llvm-ranlib
 export LDFLAGS="-L$PREFIX/lib -lpython$PY_MINOR"
 
-# Find the actual pythonXY directory inside the prefix
-PY_DIR=$(ls -d "$PREFIX/lib/python$PY_MINOR."* 2>/dev/null | head -1 || echo "$PREFIX/lib/python$PY_MINOR")
+# Find the actual pythonXY directory inside the prefix (minor or full version)
+PY_DIR=$(ls -d "$PREFIX/lib/python$PY_MINOR" 2>/dev/null | head -1 \
+         || ls -d "$PREFIX/lib/python$PY_MINOR."* 2>/dev/null | head -1 \
+         || ls -d "$PREFIX/lib/python${PYVER}"* 2>/dev/null | head -1 \
+         || echo "$PREFIX/lib/python$PY_MINOR")
 PY_FULL=$(basename "$PY_DIR")
 PY=$PREFIX/bin/$PY_FULL
 SITE=$PY_DIR/site-packages
@@ -80,30 +83,36 @@ if [ ! -f "$OBLIB" ]; then
   echo "=== cross-building OpenBLAS for Android ==="
   OB_SRC=$(find /tmp/androidpy -maxdepth 2 -name "OpenBLAS-*" -type d 2>/dev/null | head -1 || true)
   if [ -z "$OB_SRC" ]; then
-    curl -sSL --retry 3 --max-time 600 \
-      "https://github.com/OpenBLAS/OpenBLAS/archive/refs/tags/v0.3.29.tar.gz" \
-      -o /tmp/androidpy/openblas.tgz
-    mkdir -p /tmp/androidpy/obsrc
-    tar -xzf /tmp/androidpy/openblas.tgz -C /tmp/androidpy/obsrc
-    OB_SRC=$(find /tmp/androidpy/obsrc -maxdepth 1 -name "OpenBLAS-*" -type d | head -1)
+    # Try GitHub release tarball (more reliable than archive/tags)
+    if ! curl -sSLf --retry 3 --max-time 600 \
+      "https://github.com/xianyi/OpenBLAS/archive/refs/tags/v0.3.29.tar.gz" \
+      -o /tmp/androidpy/openblas.tgz; then
+      echo "=== WARNING: OpenBLAS download failed, will build without bundled OpenBLAS ==="
+    else
+      mkdir -p /tmp/androidpy/obsrc
+      tar -xzf /tmp/androidpy/openblas.tgz -C /tmp/androidpy/obsrc
+      OB_SRC=$(find /tmp/androidpy/obsrc -maxdepth 1 -name "OpenBLAS-*" -type d | head -1)
+    fi
   fi
-  cd "$OB_SRC"
-  make clean >/dev/null 2>&1 || true
-  make HOSTCC=gcc \
-    CC="$NDKBIN/aarch64-linux-android24-clang" \
-    CXX="$NDKBIN/aarch64-linux-android24-clang++" \
-    FC= \
-    CROSS=aarch64-linux-android- \
-    TARGET=ARMV8 \
-    NO_LAPACK=1 \
-    NO_AVX=1 NO_AVX2=1 NO_AVX512=1 NO_FMA=1 \
-    NO_SSE=1 NO_SSE2=1 NO_SSE3=1 NO_SSSE3=1 NO_SSE4=1 NO_SSE4_1=1 NO_SSE4_2=1 \
-    -j"$(nproc)" > "$PYROOT/openblas-build.log" 2>&1 || true
-  if [ -f libopenblas.so ]; then
-    cp -v libopenblas.so "$OBLIB"
-    echo "=== OpenBLAS built: $(wc -c < "$OBLIB") bytes ==="
-  else
-    echo "=== WARNING: OpenBLAS build failed, see $PYROOT/openblas-build.log ==="
+  if [ -n "$OB_SRC" ] && [ -d "$OB_SRC" ]; then
+    cd "$OB_SRC"
+    make clean >/dev/null 2>&1 || true
+    make HOSTCC=gcc \
+      CC="$NDKBIN/aarch64-linux-android24-clang" \
+      CXX="$NDKBIN/aarch64-linux-android24-clang++" \
+      FC= \
+      CROSS=aarch64-linux-android- \
+      TARGET=ARMV8 \
+      NO_LAPACK=1 \
+      NO_AVX=1 NO_AVX2=1 NO_AVX512=1 NO_FMA=1 \
+      NO_SSE=1 NO_SSE2=1 NO_SSE3=1 NO_SSSE3=1 NO_SSE4=1 NO_SSE4_1=1 NO_SSE4_2=1 \
+      -j"$(nproc)" > "$PYROOT/openblas-build.log" 2>&1 || true
+    if [ -f libopenblas.so ]; then
+      cp -v libopenblas.so "$OBLIB"
+      echo "=== OpenBLAS built: $(wc -c < "$OBLIB") bytes ==="
+    else
+      echo "=== WARNING: OpenBLAS build failed, see $PYROOT/openblas-build.log ==="
+    fi
   fi
 fi
 

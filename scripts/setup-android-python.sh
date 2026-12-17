@@ -40,7 +40,8 @@ case "$PYVER" in
       "https://maven-central.storage-download.googleapis.com/maven2/com/chaquo/python/python/${PY_FULL_VER}/python-${PY_FULL_VER}-aarch64-linux-android.tar.gz" \
       -o "$PYROOT/py${PYVER}.tar.gz"
     tar -xzf "$PYROOT/py${PYVER}.tar.gz" -C "$PYROOT"
-    if [ ! -d "$PREFIX/include/python${PY_FULL_VER}" ]; then
+    # The tarball contains ./prefix/... already; ensure $PREFIX has the content
+    if [ ! -d "$PREFIX/include/python3.13" ]; then
       FOUND=$(find "$PYROOT" -maxdepth 3 -name "include" -type d | head -1 | xargs dirname 2>/dev/null || true)
       if [ -n "$FOUND" ] && [ "$FOUND" != "$PREFIX" ]; then
         mv "$FOUND" "$PREFIX"
@@ -61,7 +62,7 @@ case "$PYVER" in
       "https://www.python.org/ftp/python/${PY_FULL_VER}/python-${PY_FULL_VER}-aarch64-linux-android.tar.gz" \
       -o "$PYROOT/py${PYVER}.tar.gz"
     tar -xzf "$PYROOT/py${PYVER}.tar.gz" -C "$PYROOT"
-    if [ ! -d "$PREFIX/include/python${PY_FULL_VER}" ]; then
+    if [ ! -d "$PREFIX/include/python3.14" ]; then
       FOUND=$(find "$PYROOT" -maxdepth 3 -name "include" -type d | head -1 | xargs dirname 2>/dev/null || true)
       if [ -n "$FOUND" ] && [ "$FOUND" != "$PREFIX" ]; then
         mv "$FOUND" "$PREFIX"
@@ -139,19 +140,21 @@ case "$PYVER" in
     ;;
 esac
 
-# --- Compile the `python` interpreter binary against libpython ---
-PY_DIR=$(ls -d "$PREFIX/lib/python${PY_FULL_VER}"* 2>/dev/null | head -1 || echo "$PREFIX/lib/python${PY_FULL_VER}")
+# --- Find the actual python directory name in the prefix ---
+# Prebuilt prefixes use minor version dir (python3.14), cross-built use full (python3.11.9)
+PY_DIR=$(ls -d "$PREFIX/lib/python${PY_FULL_VER}"* 2>/dev/null | head -1 \
+         || ls -d "$PREFIX/lib/python$(echo "$PY_FULL_VER" | cut -d. -f1-2)"* 2>/dev/null | head -1 \
+         || echo "$PREFIX/lib/python$(echo "$PY_FULL_VER" | cut -d. -f1-2)")
 PY_FULL=$(basename "$PY_DIR")
+PY_MINOR=$(echo "$PY_FULL_VER" | cut -d. -f1-2)
 
-echo "=== compiling python interpreter for ${PY_FULL_VER} ==="
+echo "=== compiling python interpreter for ${PY_FULL_VER} (dir=$PY_FULL) ==="
 mkdir -p "$PREFIX/bin"
 PY_C="$SRC/python-${PY_FULL_VER}.c"
 if [ ! -f "$PY_C" ]; then
   # Cross-compiled from source: python.c is inside the source tree
   PY_C="$SRC/${PY_SRC_DIR}/Programs/python.c"
 fi
-# Include dir uses minor version (python3.13), not full (python3.13.15)
-PY_MINOR=$(echo "$PY_FULL_VER" | cut -d. -f1-2)
 $CLANG -O2 \
   -I"$PREFIX/include/python${PY_MINOR}" \
   "$PY_C" \
