@@ -24,6 +24,9 @@ export AR=$NDKBIN/llvm-ar
 export RANLIB=$NDKBIN/llvm-ranlib
 export LDFLAGS="-L$PREFIX/lib -lpython$PY_MINOR"
 
+# OpenBLAS and NumPy use runtime CPU dispatch, so the binary automatically
+# picks the best code path for Cortex-A53, A55, A72, A76, X1, etc. on any ARM CPU.
+
 # Find the actual pythonXY directory inside the prefix (minor or full version)
 PY_DIR=$(ls -d "$PREFIX/lib/python$PY_MINOR" 2>/dev/null | head -1 \
          || ls -d "$PREFIX/lib/python$PY_MINOR."* 2>/dev/null | head -1 \
@@ -97,6 +100,10 @@ if [ ! -f "$OBLIB" ]; then
   if [ -n "$OB_SRC" ] && [ -d "$OB_SRC" ]; then
     cd "$OB_SRC"
     make clean >/dev/null 2>&1 || true
+    # Build OpenBLAS with all CPU optimizations enabled.
+    # TARGET=ARMV8 sets the baseline for arm64-v8a (NEON/ASIMD/FP16).
+    # No NO_* flags: OpenBLAS uses runtime CPU detection to pick the best
+    # code path on any ARM CPU (Cortex-A53, A55, A72, A76, X1, etc.).
     make HOSTCC=gcc \
       CC="$NDKBIN/aarch64-linux-android24-clang" \
       CXX="$NDKBIN/aarch64-linux-android24-clang++" \
@@ -104,8 +111,6 @@ if [ ! -f "$OBLIB" ]; then
       CROSS=aarch64-linux-android- \
       TARGET=ARMV8 \
       NO_LAPACK=1 \
-      NO_AVX=1 NO_AVX2=1 NO_AVX512=1 NO_FMA=1 \
-      NO_SSE=1 NO_SSE2=1 NO_SSE3=1 NO_SSSE3=1 NO_SSE4=1 NO_SSE4_1=1 NO_SSE4_2=1 \
       -j"$(nproc)" > "$PYROOT/openblas-build.log" 2>&1 || true
     if [ -f libopenblas.so ]; then
       cp -v libopenblas.so "$OBLIB"
