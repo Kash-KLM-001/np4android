@@ -195,6 +195,7 @@ SETUP_LOCAL
       HOSTPYTHON="$PYROOT/hostpython/bin/python3" \
       HOSTPGEN="$PYROOT/hostpython/bin/python3" \
       >> "$PYROOT/build.log" 2>&1
+    sed -i 's/ -lbz2//g; s/ -llzma//g' "$BUILD/Makefile"
 
     echo "=== cross-building CPython ${PY_FULL_VER} for Android ==="
     PATH="$PYROOT/hostpython/bin:$PATH" make -j"$(nproc)" \
