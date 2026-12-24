@@ -88,4 +88,4 @@ jobs:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ vars.PYPI_API_TOKEN }}
         run: |
-          python -m twine upload -u __token__ -p ${{ vars.PYPI_API_TOKEN }} dist/*dist_upload/np4android-*.whl
+          python -m twine upload -u __token__ -p ${{ vars.PYPI_API_TOKEN }} dist_upload/np4android-*.whl
