@@ -108,6 +108,27 @@ SETUP_LOCAL
         sed -i -E '/^[[:space:]#]*(grp|_crypt|_bz2|_lzma|_ctypes)([[:space:]#]|$)/d' "$setup_file"
       fi
     done
+    PY_MODULE_SOURCES=(
+      "$SRC/Python-${PY_FULL_VER}/Modules/grpmodule.c"
+      "$SRC/Python-${PY_FULL_VER}/Modules/_cryptmodule.c"
+      "$SRC/Python-${PY_FULL_VER}/Modules/_bz2module.c"
+      "$SRC/Python-${PY_FULL_VER}/Modules/_lzmamodule.c"
+      "$SRC/Python-${PY_FULL_VER}/Modules/_ctypes/_ctypes.c"
+    )
+    for module_source in "${PY_MODULE_SOURCES[@]}"; do
+      if [ -f "$module_source" ] && ! grep -q "Android: module disabled" "$module_source"; then
+        { printf '/* Android: module disabled */\n#if 0\n'; cat "$module_source"; printf '\n#endif\n'; } > "$module_source.tmp"
+        mv "$module_source.tmp" "$module_source"
+      fi
+    done
+    if [ -d "$SRC/Python-${PY_FULL_VER}/Modules/_ctypes" ]; then
+      while IFS= read -r -d '' module_source; do
+        if ! grep -q "Android: module disabled" "$module_source"; then
+          { printf '/* Android: module disabled */\n#if 0\n'; cat "$module_source"; printf '\n#endif\n'; } > "$module_source.tmp"
+          mv "$module_source.tmp" "$module_source"
+        fi
+      done < <(find "$SRC/Python-${PY_FULL_VER}/Modules/_ctypes" -name '*.c' -print0)
+    fi
 
     # --- Build host python (needed for cross-compilation tools) ---
     if [ ! -f "$HOST_BUILD/python" ]; then
