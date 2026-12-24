@@ -16,7 +16,6 @@ WORKSPACE=${GITHUB_WORKSPACE:-/root/project-cv2-abi3-android}
 
 mkdir -p "$OUT"
 
-export PYTHONHOME=$PREFIX
 export LD_LIBRARY_PATH=$PREFIX/lib
 export CC=$NDKBIN/aarch64-linux-android24-clang
 export CXX=$NDKBIN/aarch64-linux-android24-clang++
