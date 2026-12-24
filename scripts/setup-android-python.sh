@@ -91,6 +91,12 @@ case "$PYVER" in
     if [ ! -d "$SRC/Python-${PY_FULL_VER}" ]; then
       tar -xzf "$SRC_TGZ" -C "$SRC"
     fi
+    # Android does not provide these optional CPython modules/libs.
+    cat >> "$SRC/Python-${PY_FULL_VER}/Modules/Setup.local" <<'SETUP_LOCAL'
+*disabled*
+grp
+_bz2
+SETUP_LOCAL
 
     # --- Build host python (needed for cross-compilation tools) ---
     if [ ! -f "$HOST_BUILD/python" ]; then
@@ -122,11 +128,17 @@ case "$PYVER" in
       BUILD_PYTHON_ARGS+=(--with-build-python="$PYROOT/hostpython/bin/python3")
     fi
     PATH="$PYROOT/hostpython/bin:$PATH" \
-    CFLAGS="-O3 -mcpu=cortex-a53" \
-    CXXFLAGS="-O3 -mcpu=cortex-a53" \
+    CFLAGS="-O3 -fPIC -mcpu=cortex-a53" \
+    CXXFLAGS="-O3 -fPIC -mcpu=cortex-a53" \
+    LDFLAGS="-fPIC -Wl,--allow-shlib-undefined" \
     ac_cv_file__dev_ptmx=yes \
     ac_cv_file__dev_ptc=no \
     ac_cv_buggy_getaddrinfo=no \
+    ac_cv_header_bzlib_h=no \
+    ac_cv_lib_bz2_BZ2_bzCompressInit=no \
+    ac_cv_func_setgrent=no \
+    ac_cv_func_getgrent=no \
+    ac_cv_func_endgrent=no \
     "$SRC/Python-${PY_FULL_VER}/configure" \
       --host=aarch64-linux-android \
       --build="$HOST_TRIPLET" \
@@ -140,11 +152,17 @@ case "$PYVER" in
       "${BUILD_PYTHON_ARGS[@]}" \
       > "$PYROOT/configure.log" 2>&1
 
+    echo "=== building libpython ${PY_FULL_VER} for Android ==="
+    PATH="$PYROOT/hostpython/bin:$PATH" make -j"$(nproc)" "libpython${PYVER}.so" \
+      HOSTPYTHON="$PYROOT/hostpython/bin/python3" \
+      HOSTPGEN="$PYROOT/hostpython/bin/python3" \
+      >> "$PYROOT/build.log" 2>&1
+
     echo "=== cross-building CPython ${PY_FULL_VER} for Android ==="
     PATH="$PYROOT/hostpython/bin:$PATH" make -j"$(nproc)" \
       HOSTPYTHON="$PYROOT/hostpython/bin/python3" \
       HOSTPGEN="$PYROOT/hostpython/bin/python3" \
-      > "$PYROOT/build.log" 2>&1
+      >> "$PYROOT/build.log" 2>&1
 
     echo "=== installing CPython ${PY_FULL_VER} to prefix ==="
     PATH="$PYROOT/hostpython/bin:$PATH" make install \
