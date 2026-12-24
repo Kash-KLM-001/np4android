@@ -91,6 +91,25 @@ case "$PYVER" in
     if [ ! -d "$SRC/Python-${PY_FULL_VER}" ]; then
       tar -xzf "$SRC_TGZ" -C "$SRC"
     fi
+    # --- Build host python (needed for cross-compilation tools) ---
+    if [ ! -f "$HOST_BUILD/python" ]; then
+      echo "=== building host CPython ${PY_FULL_VER} ==="
+      mkdir -p "$HOST_BUILD"
+      cd "$HOST_BUILD"
+      # _GNU_SOURCE needed for sem_clockwait (Python 3.12+ on newer glibc)
+      # --without-threads to avoid sem_clockwait issues on older glibc
+      CFLAGS="-D_GNU_SOURCE -Wno-error=implicit-function-declaration" \
+      "$SRC/Python-${PY_FULL_VER}/configure" \
+        --prefix="$PYROOT/hostpython" \
+        --without-ensurepip \
+        --disable-shared \
+        --without-threads \
+        > "$PYROOT/host-build.log" 2>&1
+      make -j"$(nproc)" HOSTPYTHON=$(which python3) HOSTPGEN=$(which python3) \
+        >> "$PYROOT/host-build.log" 2>&1
+      make install >> "$PYROOT/host-build.log" 2>&1
+    fi
+
     # Android does not provide these optional CPython modules/libs.
     cat > "$SRC/Python-${PY_FULL_VER}/Modules/Setup.local" <<'SETUP_LOCAL'
 *disabled*
@@ -113,7 +132,6 @@ SETUP_LOCAL
       "$SRC/Python-${PY_FULL_VER}/Modules/_cryptmodule.c"
       "$SRC/Python-${PY_FULL_VER}/Modules/_bz2module.c"
       "$SRC/Python-${PY_FULL_VER}/Modules/_lzmamodule.c"
-      "$SRC/Python-${PY_FULL_VER}/Modules/_ctypes/_ctypes.c"
     )
     for module_source in "${PY_MODULE_SOURCES[@]}"; do
       if [ -f "$module_source" ] && ! grep -q "Android: module disabled" "$module_source"; then
@@ -128,25 +146,6 @@ SETUP_LOCAL
           mv "$module_source.tmp" "$module_source"
         fi
       done < <(find "$SRC/Python-${PY_FULL_VER}/Modules/_ctypes" -name '*.c' -print0)
-    fi
-
-    # --- Build host python (needed for cross-compilation tools) ---
-    if [ ! -f "$HOST_BUILD/python" ]; then
-      echo "=== building host CPython ${PY_FULL_VER} ==="
-      mkdir -p "$HOST_BUILD"
-      cd "$HOST_BUILD"
-      # _GNU_SOURCE needed for sem_clockwait (Python 3.12+ on newer glibc)
-      # --without-threads to avoid sem_clockwait issues on older glibc
-      CFLAGS="-D_GNU_SOURCE -Wno-error=implicit-function-declaration" \
-      "$SRC/Python-${PY_FULL_VER}/configure" \
-        --prefix="$PYROOT/hostpython" \
-        --without-ensurepip \
-        --disable-shared \
-        --without-threads \
-        > "$PYROOT/host-build.log" 2>&1
-      make -j"$(nproc)" HOSTPYTHON=$(which python3) HOSTPGEN=$(which python3) \
-        >> "$PYROOT/host-build.log" 2>&1
-      make install >> "$PYROOT/host-build.log" 2>&1
     fi
 
     # --- Cross-configure for Android ---
@@ -168,6 +167,8 @@ SETUP_LOCAL
     ac_cv_buggy_getaddrinfo=no \
     ac_cv_header_bzlib_h=no \
     ac_cv_lib_bz2_BZ2_bzCompressInit=no \
+    ac_cv_header_lzma_h=no \
+    ac_cv_lib_lzma_lzma_version_number=no \
     ac_cv_func_setgrent=no \
     ac_cv_func_getgrent=no \
     ac_cv_func_endgrent=no \

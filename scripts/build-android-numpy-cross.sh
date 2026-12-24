@@ -124,6 +124,9 @@ c_args = ['-I$PREFIX/include/python$PY_MINOR', '-O2']
 cpp_args = ['-I$PREFIX/include/python$PY_MINOR', '-O2']
 c_link_args = ['-Wl,--allow-shlib-undefined']
 cpp_link_args = ['-Wl,--allow-shlib-undefined']
+
+[properties]
+longdouble_format = 'IEEE_QUAD_LE'
 CROSS_EOF
 
 # --- Build NumPy wheel via cross-compilation ---
