@@ -135,7 +135,7 @@ rm -rf .mesonpy-* builddir
 mkdir -p "$OUT"
 
 export MESON_CROSS_FILE="$CROSS_FILE"
-export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH"
+export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-}$PREFIX/lib/pkgconfig"
 
 "$HOST_PYTHON" -m pip wheel . --no-build-isolation --no-deps -w "$OUT" \
     --config-settings=setup-args=-Dallow-noblas=true \
