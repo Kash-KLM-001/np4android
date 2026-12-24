@@ -5,7 +5,7 @@ on:
     inputs:
       versions:
         description: 'Python versions to build (comma-separated)'
-        default: '3.10,3.11,3.12,3.13,3.14'
+        default: '3.10,3.11,3.12'
         required: false
 
 jobs:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
 
@@ -31,14 +31,6 @@ jobs:
           echo "NDK=/tmp/android-ndk-r29" >> "$GITHUB_ENV"
           echo "NDKBIN=/tmp/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_ENV"
 
-      - name: Set up Android Python ${{ matrix.python-version }}
-        id: setup-python
-        env:
-          PYVER: ${{ matrix.python-version }}
-          NDK: /tmp/android-ndk-r29
-        run: |
-          bash scripts/setup-android-python.sh
-
       - name: Build NumPy ${{ matrix.python-version }} wheel for Android
         env:
           PYVER: ${{ matrix.python-version }}
@@ -46,10 +38,7 @@ jobs:
           NDKBIN: /tmp/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin
           PYROOT: /tmp/androidpy
         run: |
-          case "${{ matrix.python-version }}" in
-            3.10|3.11|3.12) bash scripts/build-android-numpy-cross.sh ;;
-            *) bash scripts/build-android-numpy.sh ;;
-          esac
+          bash scripts/build-android-numpy-cross.sh
 
       - name: Upload wheel artifact
         uses: actions/upload-artifact@v4
@@ -86,5 +75,4 @@ jobs:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ vars.PYPI_API_TOKEN }}
         run: |
-          # cp313/cp314 already on PyPI; only upload new cp310-cp312 wheels
-          python -m twine upload dist_upload/np4android-*-cp310-*.whl dist_upload/np4android-*-cp311-*.whl dist_upload/np4android-*-cp312-*.whl
+          python -m twine upload dist_upload/np4android-*.whl
