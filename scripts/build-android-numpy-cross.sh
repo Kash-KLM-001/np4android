@@ -28,7 +28,7 @@ HOST_PYTHON=$(command -v python3 || command -v python)
 
 # Include dir uses minor version (python3.12), not full (python3.12.10)
 export CFLAGS="-I$PREFIX/include/python$PY_MINOR -O2"
-export CXXFLAGS="-I$PREFIX/include/python$PY_MINOR -O2"
+export CXXFLAGS="-I$PREFIX/include/python$PY_MINOR -O2 -include cstddef -include cstdint"
 export CPPFLAGS="-I$PREFIX/include/python$PY_MINOR"
 
 export PATH="/usr/bin:$PATH"
@@ -121,7 +121,7 @@ endian = 'little'
 
 [built-in options]
 c_args = ['-I$PREFIX/include/python$PY_MINOR', '-O2']
-cpp_args = ['-I$PREFIX/include/python$PY_MINOR', '-O2']
+cpp_args = ['-I$PREFIX/include/python$PY_MINOR', '-O2', '-include', 'cstddef', '-include', 'cstdint']
 c_link_args = ['-Wl,--allow-shlib-undefined']
 cpp_link_args = ['-Wl,--allow-shlib-undefined']
 

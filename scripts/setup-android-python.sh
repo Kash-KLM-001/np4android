@@ -117,6 +117,7 @@ grp
 _crypt
 _bz2
 _lzma
+readline
 _ctypes
 SETUP_LOCAL
     for setup_file in \
@@ -124,7 +125,7 @@ SETUP_LOCAL
       "$SRC/Python-${PY_FULL_VER}/Modules/Setup.stdlib" \
       "$SRC/Python-${PY_FULL_VER}/Modules/Setup.stdlib.in"; do
       if [ -f "$setup_file" ]; then
-        sed -i -E '/^[[:space:]#]*(grp|_crypt|_bz2|_lzma|_ctypes)([[:space:]#]|$)/d' "$setup_file"
+        sed -i -E '/^[[:space:]#]*(grp|_crypt|_bz2|_lzma|readline|_ctypes)([[:space:]#]|$)/d' "$setup_file"
       fi
     done
     PY_MODULE_SOURCES=(
@@ -132,6 +133,7 @@ SETUP_LOCAL
       "$SRC/Python-${PY_FULL_VER}/Modules/_cryptmodule.c"
       "$SRC/Python-${PY_FULL_VER}/Modules/_bz2module.c"
       "$SRC/Python-${PY_FULL_VER}/Modules/_lzmamodule.c"
+      "$SRC/Python-${PY_FULL_VER}/Modules/readline.c"
     )
     for module_source in "${PY_MODULE_SOURCES[@]}"; do
       if [ -f "$module_source" ] && ! grep -q "Android: module disabled" "$module_source"; then
@@ -169,6 +171,8 @@ SETUP_LOCAL
     ac_cv_lib_bz2_BZ2_bzCompressInit=no \
     ac_cv_header_lzma_h=no \
     ac_cv_lib_lzma_lzma_version_number=no \
+    ac_cv_header_readline_readline_h=no \
+    ac_cv_lib_readline_readline=no \
     ac_cv_func_setgrent=no \
     ac_cv_func_getgrent=no \
     ac_cv_func_endgrent=no \
@@ -184,6 +188,7 @@ SETUP_LOCAL
       --disable-test-modules \
       "${BUILD_PYTHON_ARGS[@]}" \
       > "$PYROOT/configure.log" 2>&1
+    sed -i 's/[[:space:]]-lbz2\b//g; s/[[:space:]]-llzma\b//g' "$BUILD/Makefile"
 
     echo "=== building libpython ${PY_FULL_VER} for Android ==="
     PATH="$PYROOT/hostpython/bin:$PATH" make -j"$(nproc)" "libpython${PYVER}.so" \
