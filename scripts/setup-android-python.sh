@@ -206,6 +206,7 @@ SETUP_LOCAL
 
     echo "=== installing CPython ${PY_FULL_VER} to prefix ==="
     PATH="$PYROOT/hostpython/bin:$PATH" make install \
+      SHAREDMODS= \
       HOSTPYTHON="$PYROOT/hostpython/bin/python3" \
       HOSTPGEN="$PYROOT/hostpython/bin/python3" \
       > "$PYROOT/install.log" 2>&1
