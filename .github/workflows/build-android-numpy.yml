@@ -81,4 +81,5 @@ jobs:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ vars.PYPI_API_TOKEN }}
         run: |
-          python -m twine upload dist_upload/np4android-*.whl
+          # cp313/cp314 already on PyPI; only upload new cp310-cp312 wheels
+          python -m twine upload dist_upload/np4android-*-cp310-*.whl dist_upload/np4android-*-cp311-*.whl dist_upload/np4android-*-cp312-*.whl
