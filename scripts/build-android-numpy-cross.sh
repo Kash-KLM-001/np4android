@@ -140,7 +140,7 @@ export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-}$PREFIX/lib/pkgconfig"
 "$HOST_PYTHON" -m pip wheel . --no-build-isolation --no-deps -w "$OUT" \
     --config-settings=setup-args=-Dallow-noblas=true \
     --config-settings=setup-args=--cross-file="$CROSS_FILE" \
-    > "$PYROOT/numpy-build.log" 2>&1
+    2>&1 | tee "$PYROOT/numpy-build.log"
 
 WHL=$(ls -t "$OUT"/numpy-*.whl 2>/dev/null | head -1)
 if [ -z "$WHL" ]; then
