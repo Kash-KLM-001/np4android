@@ -10,7 +10,7 @@ on:
 
 jobs:
   build-numpy:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -21,10 +21,10 @@ jobs:
       - name: Install Android NDK r29
         run: |
           cd /tmp
-          curl -sSL --retry 3 https://dl.google.com/android/repository/android-ndk-r29-linux-arm64.zip -o ndk.zip
+          curl -sSL --retry 3 https://dl.google.com/android/repository/android-ndk-r29-linux.zip -o ndk.zip
           unzip -q ndk.zip
           echo "NDK=/tmp/android-ndk-r29" >> "$GITHUB_ENV"
-          echo "NDKBIN=/tmp/android-ndk-r29/toolchains/llvm/prebuilt/linux-arm64/bin" >> "$GITHUB_ENV"
+          echo "NDKBIN=/tmp/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_ENV"
 
       - name: Set up Android Python ${{ matrix.python-version }}
         id: setup-python
