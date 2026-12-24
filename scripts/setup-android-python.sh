@@ -92,11 +92,22 @@ case "$PYVER" in
       tar -xzf "$SRC_TGZ" -C "$SRC"
     fi
     # Android does not provide these optional CPython modules/libs.
-    cat >> "$SRC/Python-${PY_FULL_VER}/Modules/Setup.local" <<'SETUP_LOCAL'
+    cat > "$SRC/Python-${PY_FULL_VER}/Modules/Setup.local" <<'SETUP_LOCAL'
 *disabled*
 grp
+_crypt
 _bz2
+_lzma
+_ctypes
 SETUP_LOCAL
+    for setup_file in \
+      "$SRC/Python-${PY_FULL_VER}/Modules/Setup" \
+      "$SRC/Python-${PY_FULL_VER}/Modules/Setup.stdlib" \
+      "$SRC/Python-${PY_FULL_VER}/Modules/Setup.stdlib.in"; do
+      if [ -f "$setup_file" ]; then
+        sed -i -E '/^[[:space:]#]*(grp|_crypt|_bz2|_lzma|_ctypes)([[:space:]#]|$)/d' "$setup_file"
+      fi
+    done
 
     # --- Build host python (needed for cross-compilation tools) ---
     if [ ! -f "$HOST_BUILD/python" ]; then
