@@ -16,13 +16,12 @@ WORKSPACE=${GITHUB_WORKSPACE:-/root/project-cv2-abi3-android}
 
 mkdir -p "$OUT"
 
-export LD_LIBRARY_PATH=$PREFIX/lib
 export CC=$NDKBIN/aarch64-linux-android24-clang
 export CXX=$NDKBIN/aarch64-linux-android24-clang++
 export AR=$NDKBIN/llvm-ar
 export RANLIB=$NDKBIN/llvm-ranlib
 export STRIP=$NDKBIN/llvm-strip
-export LDFLAGS="-L$PREFIX/lib -lpython$PY_MINOR"
+export LDFLAGS="-Wl,--allow-shlib-undefined"
 
 # Host Python (system) for running meson-python
 HOST_PYTHON=$(command -v python3 || command -v python)
@@ -120,11 +119,11 @@ cpu = 'aarch64'
 cpu_family = 'aarch64'
 endian = 'little'
 
-[properties]
+[built-in options]
 c_args = ['-I$PREFIX/include/python$PY_MINOR', '-O2']
 cpp_args = ['-I$PREFIX/include/python$PY_MINOR', '-O2']
-c_link_args = ['-L$PREFIX/lib', '-lpython$PY_MINOR']
-cpp_link_args = ['-L$PREFIX/lib', '-lpython$PY_MINOR']
+c_link_args = ['-Wl,--allow-shlib-undefined']
+cpp_link_args = ['-Wl,--allow-shlib-undefined']
 CROSS_EOF
 
 # --- Build NumPy wheel via cross-compilation ---

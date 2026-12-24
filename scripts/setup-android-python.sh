@@ -108,14 +108,25 @@ case "$PYVER" in
         > "$PYROOT/host-build.log" 2>&1
       make -j"$(nproc)" HOSTPYTHON=$(which python3) HOSTPGEN=$(which python3) \
         >> "$PYROOT/host-build.log" 2>&1
+      make install >> "$PYROOT/host-build.log" 2>&1
     fi
 
     # --- Cross-configure for Android ---
     cd "$BUILD"
     echo "=== cross-configuring CPython ${PY_FULL_VER} for Android ==="
     HOST_TRIPLET=$(gcc -dumpmachine)
-    CFLAGS="-O3 -mcpu=generic-a53" \
-    CXXFLAGS="-O3 -mcpu=generic-a53" \
+    export READELF="$NDKBIN/llvm-readelf"
+    export STRIP="$NDKBIN/llvm-strip"
+    BUILD_PYTHON_ARGS=()
+    if [ "$PYVER" != "3.10" ]; then
+      BUILD_PYTHON_ARGS+=(--with-build-python="$PYROOT/hostpython/bin/python3")
+    fi
+    PATH="$PYROOT/hostpython/bin:$PATH" \
+    CFLAGS="-O3 -mcpu=cortex-a53" \
+    CXXFLAGS="-O3 -mcpu=cortex-a53" \
+    ac_cv_file__dev_ptmx=yes \
+    ac_cv_file__dev_ptc=no \
+    ac_cv_buggy_getaddrinfo=no \
     "$SRC/Python-${PY_FULL_VER}/configure" \
       --host=aarch64-linux-android \
       --build="$HOST_TRIPLET" \
@@ -126,20 +137,19 @@ case "$PYVER" in
       --disable-ipv6 \
       --without-ensurepip \
       --disable-test-modules \
-      ac_cv_file__dev_ptmx=no \
-      ac_cv_file__dev_ptc=no \
+      "${BUILD_PYTHON_ARGS[@]}" \
       > "$PYROOT/configure.log" 2>&1
 
     echo "=== cross-building CPython ${PY_FULL_VER} for Android ==="
-    make -j"$(nproc)" \
-      HOSTPYTHON="$PYROOT/hostpython/bin/python" \
-      HOSTPGEN="$PYROOT/hostpython/bin/python" \
+    PATH="$PYROOT/hostpython/bin:$PATH" make -j"$(nproc)" \
+      HOSTPYTHON="$PYROOT/hostpython/bin/python3" \
+      HOSTPGEN="$PYROOT/hostpython/bin/python3" \
       > "$PYROOT/build.log" 2>&1
 
     echo "=== installing CPython ${PY_FULL_VER} to prefix ==="
-    make install \
-      HOSTPYTHON="$PYROOT/hostpython/bin/python" \
-      HOSTPGEN="$PYROOT/hostpython/bin/python" \
+    PATH="$PYROOT/hostpython/bin:$PATH" make install \
+      HOSTPYTHON="$PYROOT/hostpython/bin/python3" \
+      HOSTPGEN="$PYROOT/hostpython/bin/python3" \
       > "$PYROOT/install.log" 2>&1
     HAVE_SOURCE=1
     PY_SRC_DIR="Python-${PY_FULL_VER}"
