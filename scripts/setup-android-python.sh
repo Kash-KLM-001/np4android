@@ -12,7 +12,7 @@ PYVER=${PYVER:?PYVER required (e.g. 3.10)}
 NDK=${NDK:?NDK required}
 NDKBIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 CLANG=$NDKBIN/aarch64-linux-android24-clang
-PYROOT=/tmp/androidpy
+PYROOT=${PYROOT:-/tmp/androidpy}
 PREFIX=$PYROOT/prefix
 SRC=$PYROOT/src
 BUILD=$PYROOT/build
@@ -97,6 +97,8 @@ case "$PYVER" in
       echo "=== building host CPython ${PY_FULL_VER} ==="
       mkdir -p "$HOST_BUILD"
       cd "$HOST_BUILD"
+      # _GNU_SOURCE needed for sem_clockwait (Python 3.12+ on newer glibc)
+      CFLAGS="-D_GNU_SOURCE" \
       "$SRC/Python-${PY_FULL_VER}/configure" \
         --prefix="$PYROOT/hostpython" \
         --without-ensurepip \
