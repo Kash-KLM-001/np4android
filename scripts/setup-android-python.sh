@@ -98,11 +98,13 @@ case "$PYVER" in
       mkdir -p "$HOST_BUILD"
       cd "$HOST_BUILD"
       # _GNU_SOURCE needed for sem_clockwait (Python 3.12+ on newer glibc)
-      CFLAGS="-D_GNU_SOURCE" \
+      # --without-threads to avoid sem_clockwait issues on older glibc
+      CFLAGS="-D_GNU_SOURCE -Wno-error=implicit-function-declaration" \
       "$SRC/Python-${PY_FULL_VER}/configure" \
         --prefix="$PYROOT/hostpython" \
         --without-ensurepip \
         --disable-shared \
+        --without-threads \
         > "$PYROOT/host-build.log" 2>&1
       make -j"$(nproc)" HOSTPYTHON=$(which python3) HOSTPGEN=$(which python3) \
         >> "$PYROOT/host-build.log" 2>&1
