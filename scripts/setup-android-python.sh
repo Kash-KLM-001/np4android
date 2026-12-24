@@ -188,7 +188,7 @@ SETUP_LOCAL
       --disable-test-modules \
       "${BUILD_PYTHON_ARGS[@]}" \
       > "$PYROOT/configure.log" 2>&1
-    sed -i 's/[[:space:]]-lbz2\b//g; s/[[:space:]]-llzma\b//g' "$BUILD/Makefile"
+    sed -i 's/ -lbz2//g; s/ -llzma//g' "$BUILD/Makefile"
 
     echo "=== building libpython ${PY_FULL_VER} for Android ==="
     PATH="$PYROOT/hostpython/bin:$PATH" make -j"$(nproc)" "libpython${PYVER}.so" \
