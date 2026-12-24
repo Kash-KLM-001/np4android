@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Cross-build NumPy wheel for Android arm64/API 24 using host Linux Python
-# + meson cross-compilation. Does NOT require running the Android python binary.
+# Cross-build NumPy wheel for Android arm64/API 24 using host system Python
+# + meson cross-compilation. Does NOT build host Python or execute Android binaries.
 #
 # Usage: PYVER=3.12 NDK=/tmp/android-ndk-r29 NDKBIN=... PYROOT=/tmp/androidpy ./scripts/build-android-numpy-cross.sh
 set -euo pipefail
@@ -25,19 +25,15 @@ export RANLIB=$NDKBIN/llvm-ranlib
 export STRIP=$NDKBIN/llvm-strip
 export LDFLAGS="-L$PREFIX/lib -lpython$PY_MINOR"
 
-# Find the actual pythonXY directory inside the prefix (minor or full version)
-PY_DIR=$(ls -d "$PREFIX/lib/python$PY_MINOR" 2>/dev/null | head -1 \
-         || ls -d "$PREFIX/lib/python$PY_MINOR."* 2>/dev/null | head -1 \
-         || ls -d "$PREFIX/lib/python${PYVER}"* 2>/dev/null | head -1 \
-         || echo "$PREFIX/lib/python$PY_MINOR")
-PY_FULL=$(basename "$PY_DIR")
+# Host Python (system) for running meson-python
+HOST_PYTHON=$(command -v python3 || command -v python)
 
 # Include dir uses minor version (python3.12), not full (python3.12.10)
 export CFLAGS="-I$PREFIX/include/python$PY_MINOR -O2"
 export CXXFLAGS="-I$PREFIX/include/python$PY_MINOR -O2"
 export CPPFLAGS="-I$PREFIX/include/python$PY_MINOR"
 
-export PATH="$PREFIX/bin:/usr/bin:$PATH"
+export PATH="/usr/bin:$PATH"
 
 # Pick numpy version: cp310/311 use 2.0.0, cp312+ uses 2.5.5
 case "$PY_MINOR" in
@@ -45,10 +41,7 @@ case "$PY_MINOR" in
   *) NPVER=2.5.5 ;;
 esac
 
-# --- Host Python (Linux) for running meson-python ---
-HOST_PYTHON=$(command -v python3 || command -v python)
-
-# --- Install pip + build deps in host Python ---
+# --- Install build deps in host Python ---
 echo "=== installing build deps in host Python ==="
 "$HOST_PYTHON" -m pip install --no-cache-dir --disable-pip-version-check -q \
   meson-python cython packaging pyproject-metadata 2>&1 | tail -3 || true
@@ -141,7 +134,6 @@ cd "$NP_SRC/numpy-$NPVER"
 rm -rf .mesonpy-* builddir
 mkdir -p "$OUT"
 
-# meson-python cross-compilation: use MESON_CROSS_FILE to target Android
 export MESON_CROSS_FILE="$CROSS_FILE"
 export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH"
 
