@@ -112,8 +112,8 @@ case "$PYVER" in
     cd "$BUILD"
     echo "=== cross-configuring CPython ${PY_FULL_VER} for Android ==="
     HOST_TRIPLET=$(gcc -dumpmachine)
-    CFLAGS="-O3 -mcpu=generic-a53 -mfp16-format=ieee" \
-    CXXFLAGS="-O3 -mcpu=generic-a53 -mfp16-format=ieee" \
+    CFLAGS="-O3 -mcpu=generic-a53" \
+    CXXFLAGS="-O3 -mcpu=generic-a53" \
     "$SRC/Python-${PY_FULL_VER}/configure" \
       --host=aarch64-linux-android \
       --build="$HOST_TRIPLET" \
